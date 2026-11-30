@@ -17,6 +17,7 @@ const cardFor = (page: import("@playwright/test").Page, name: string) =>
 async function requestDays(page: import("@playwright/test").Page, from: number, to: number) {
   await page.goto("/tools?q=step");
   await page.getByRole("link", { name: new RegExp(LADDER) }).click();
+  await expect(page.getByRole("heading", { name: "Borrow it" })).toBeVisible();
   for (const offset of from === to ? [from] : [from, to]) {
     const day = page.locator(`[data-day="${isoDay(offset)}"] button`).first();
     if (!(await day.isVisible())) await page.getByRole("button", { name: /next month/i }).click();
