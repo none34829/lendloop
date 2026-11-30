@@ -50,3 +50,5 @@ next-env.d.ts
 /playwright-report/
 /n8n/dist/
 .convex/
+
+.vercel
