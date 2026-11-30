@@ -1,0 +1,8 @@
+.next
+node_modules
+pnpm-lock.yaml
+convex/_generated
+n8n/workflows
+docs/screenshots
+test-results
+playwright-report
