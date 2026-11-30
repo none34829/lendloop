@@ -161,7 +161,7 @@ test("taking a listing down closes its open requests, but not while it's out", a
   await page.getByRole("menuitem", { name: "Take it down" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Take it down" }).click();
   await expect(
-    page.getByText("This tool is out on loan. Mark it returned before removing it."),
+    page.getByText("This tool is out on loan. Mark it returned before removing it.").first(),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(out).toBeVisible();
