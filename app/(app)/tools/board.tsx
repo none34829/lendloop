@@ -27,11 +27,7 @@ export function Board() {
   const search = params.get("q") ?? "";
   const onlyAvailable = params.get("available") === "1";
   const [draft, setDraft] = useState(search);
-  const [syncedSearch, setSyncedSearch] = useState(search);
-  if (search !== syncedSearch) {
-    setSyncedSearch(search);
-    setDraft(search);
-  }
+  const [term, setTerm] = useState(search.trim());
 
   function update(next: Record<string, string | undefined>) {
     const query = new URLSearchParams(params);
@@ -45,16 +41,29 @@ export function Board() {
     window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
   }
 
-  useEffect(() => {
-    if (draft === search) return;
-    const timer = setTimeout(() => update({ q: draft || undefined }), 250);
-    return () => clearTimeout(timer);
-  });
+  // The URL follows every keystroke immediately; only the query is debounced. A
+  // delayed URL write would cancel a click on a result made in the meantime.
+  function onSearch(value: string) {
+    setDraft(value);
+    update({ q: value || undefined });
+  }
 
-  const tools = useQuery(api.tools.list, { category, search: search.trim() || undefined });
+  useEffect(() => {
+    if (draft.trim() === term) return;
+    const timer = setTimeout(() => setTerm(draft.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [draft, term]);
+
+  // Keep the current results on screen while a new filter loads, so cards don't
+  // turn into skeletons under the cursor.
+  const live = useQuery(api.tools.list, { category, search: term || undefined });
+  const [tools, setTools] = useState(live);
+  if (live !== undefined && live !== tools) setTools(live);
+  const refreshing = live === undefined && tools !== undefined;
+
   const shown =
     tools && onlyAvailable ? tools.filter((t) => t.availability.state === "available") : tools;
-  const filtered = Boolean(category || search.trim() || onlyAvailable);
+  const filtered = Boolean(category || term || onlyAvailable);
 
   return (
     <>
@@ -76,7 +85,7 @@ export function Board() {
             <input
               type="search"
               value={draft}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => onSearch(event.target.value)}
               placeholder="Search for a drill, a tent, a stand mixer…"
               className="h-11 w-full rounded-full border border-line-strong bg-surface pr-4 pl-10 text-[15px] shadow-card placeholder:text-ink-3 focus:border-cobalt focus:ring-4 focus:ring-cobalt/12 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
             />
@@ -123,6 +132,7 @@ export function Board() {
                 variant="secondary"
                 onClick={() => {
                   setDraft("");
+                  setTerm("");
                   update({ q: undefined, category: undefined, available: undefined });
                 }}
               >
@@ -143,7 +153,13 @@ export function Board() {
           </EmptyState>
         )
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          aria-busy={refreshing}
+          className={cn(
+            "grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-3",
+            refreshing && "opacity-60",
+          )}
+        >
           {shown.map((tool) => (
             <ToolCard key={tool._id} tool={tool} />
           ))}

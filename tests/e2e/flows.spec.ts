@@ -79,6 +79,11 @@ test("an owner lists, validates and edits a tool", async ({ page }) => {
 test("the board searches, filters by category and hides what's out", async ({ page }) => {
   await signInAs(page, "maya");
   await page.goto("/tools");
+  // Typing and clicking a result straight away must open it, not bounce back.
+  await page.getByPlaceholder(/Search for a drill/).fill("drill");
+  await page.getByRole("link", { name: /Cordless drill driver/ }).click();
+  await expect(page.getByRole("heading", { name: "Cordless drill driver" })).toBeVisible();
+  await page.goto("/tools");
   await page.getByPlaceholder(/Search for a drill/).fill("ladder");
   await expect(page).toHaveURL(/q=ladder/);
   await expect(page.getByRole("link", { name: /Extension ladder/ })).toBeVisible();
