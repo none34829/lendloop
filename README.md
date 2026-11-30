@@ -285,12 +285,12 @@ I tested all of this against the real stack:
 
 ```bash
 pnpm test        # 53 tests: Convex functions, HTTP endpoints, signing, workflow hygiene
-pnpm test:e2e    # Playwright, against the full local stack
+pnpm test:e2e    # 14 Playwright flows, against the full local stack
 ```
 
 - **`tests/convex`** uses `convex-test` to run the real functions against an in-memory backend: the RBAC matrix, the loan lifecycle and its edge cases, signed endpoints (unsigned, tampered, wrong key, stale), idempotent write-backs, and the outbox's retry and give-up behavior with a mocked n8n.
 - **`tests/unit`** checks that the signing matches what n8n computes, and that the exported workflows contain no secrets, retry their network calls and report to the error handler.
-- **`tests/e2e`** drives a browser through the whole story. Sam lists a tool, Maya requests it, Sam approves and later marks it returned, and each step's email is checked in Mailpit. It also checks that signed-out visitors never see an owner's name, that members can't use the admin console, and that admins can moderate. Run `pnpm test:e2e --project=screenshots` to regenerate the images in `docs/screenshots`.
+- **`tests/e2e`** drives a browser through the whole story. Sam lists a tool, Maya requests it, Sam approves and later marks it returned, and each step's email is checked in Mailpit. It also checks that signed-out visitors never see an owner's name, that members can't use the admin console, and that admins can moderate. `flows.spec.ts` covers every other path by role: a new member's first visit, form validation and editing, search and filters, competing requests (approving one auto-declines the other), declining, cancelling a booking, taking a listing down (blocked while it's out, closes open requests otherwise), admin filters and failure handling, and the mobile tab bar. Run `pnpm test:e2e --project=screenshots` to regenerate the images in `docs/screenshots`.
 
 ## Project layout
 

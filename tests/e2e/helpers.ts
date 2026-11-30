@@ -3,13 +3,40 @@ import { expect, type Page } from "@playwright/test";
 
 export type Neighbor = "maya" | "sam" | "priya" | "theo" | "avery";
 
-export async function signInAs(page: Page, who: Neighbor) {
+export async function signInAs(page: Page, who: Neighbor | { email: string }) {
   await setupClerkTestingToken({ page });
   await page.goto("/");
-  await clerk.signIn({
-    page,
-    signInParams: { strategy: "email_code", identifier: `${who}+clerk_test@example.com` },
+  const identifier = typeof who === "string" ? `${who}+clerk_test@example.com` : who.email;
+  await clerk.signIn({ page, signInParams: { strategy: "email_code", identifier } });
+}
+
+async function clerkApi(path: string, init: RequestInit = {}) {
+  const response = await fetch(`https://api.clerk.com/v1${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${process.env.CLERK_SECRET_KEY}`,
+      "Content-Type": "application/json",
+    },
   });
+  if (!response.ok) throw new Error(`Clerk ${path}: ${response.status} ${await response.text()}`);
+  return response.json();
+}
+
+/** A throwaway Clerk test account for first-visit flows. Call `remove` when done. */
+export async function createMember(firstName: string) {
+  const tag = `${firstName.toLowerCase()}${Date.now().toString(36)}`;
+  const email = `${tag}+clerk_test@example.com`;
+  const user = await clerkApi("/users", {
+    method: "POST",
+    body: JSON.stringify({
+      email_address: [email],
+      phone_number: [`+1555555${String(150 + Math.floor(Math.random() * 49)).padStart(4, "0")}`],
+      username: tag,
+      first_name: firstName,
+      password: `Pw-${crypto.randomUUID()}`,
+    }),
+  });
+  return { email, remove: () => clerkApi(`/users/${user.id}`, { method: "DELETE" }) };
 }
 
 export async function signOut(page: Page) {
