@@ -1,0 +1,335 @@
+{
+  "id": "llLoanEvents0001",
+  "name": "LendLoop · Loan event notifications",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Loan event notifications\nConvex posts here whenever a borrow request is created or changes status.\n\n1. **Verify** the HMAC signature over the raw body (secret lives in the *Convex → n8n signing key* credential) and reject anything older than 5 minutes.\n2. **Notify** the one person the event is about. The payload only carries their first name and email, the other person's first name, the tool and the dates.\n3. **Respond** 200 once the email is sent. Any failure returns 5xx, so Convex retries with backoff, and the error workflow records the failed run.",
+        "width": 620,
+        "height": 260,
+        "color": 5
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000001",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -320
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "lendloop/loan-events",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000002",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "0d4c6a52-5a8e-4c8f-9a51-6f3d1c2b7e10"
+    },
+    {
+      "parameters": {
+        "jsCode": "// The signature covers the exact bytes Convex sent, so read the raw body\n// rather than re-serializing the parsed JSON.\nconst { headers } = $('Webhook').first().json;\nconst raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');\nconst timestamp = String(headers['x-lendloop-timestamp'] ?? '');\n\nreturn [\n  {\n    json: {\n      raw,\n      timestamp,\n      signature: String(headers['x-lendloop-signature'] ?? '').toLowerCase(),\n      signedContent: `${timestamp}.${raw}`,\n    },\n  },\n];"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000003",
+      "name": "Read signed request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0f19000-0000-4000-8000-000000000004",
+              "name": "fromEmail",
+              "value": "LendLoop <hello@lendloop.local>",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000005",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signedContent }}",
+        "dataPropertyName": "expectedSignature",
+        "encoding": "hex"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000006",
+      "name": "Expected signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "llConvexToN8nKey",
+          "name": "LendLoop · Convex → n8n signing key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const TOLERANCE_SECONDS = 300;\nconst { raw, timestamp, signature, expectedSignature } = $input.first().json;\n\n// Constant-time comparison, so response timing leaks nothing about the signature.\nfunction safeEqual(a, b) {\n  if (a.length !== b.length) return false;\n  let diff = 0;\n  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);\n  return diff === 0;\n}\n\nconst seconds = Number(timestamp);\nconst fresh = Number.isInteger(seconds) && Math.abs(Date.now() / 1000 - seconds) <= TOLERANCE_SECONDS;\nconst signed = fresh && safeEqual(signature, expectedSignature);\n\nlet event = null;\nif (signed) {\n  try {\n    event = JSON.parse(raw);\n  } catch {\n    event = null;\n  }\n}\n\nreturn [{ json: { valid: event !== null, event } }];"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000007",
+      "name": "Verify signature",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1f000000-0000-4000-8000-000000000008",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000009",
+      "name": "Signature valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const escapeHtml = (value) =>\n  String(value).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[c]);\n\nconst formatDate = (isoDate) =>\n  new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', {\n    weekday: 'short',\n    month: 'short',\n    day: 'numeric',\n    timeZone: 'UTC',\n  });\n\nfunction renderEmail({ heading, paragraphs, cta, url }) {\n  const body = paragraphs\n    .map((p) => `<p style=\"margin:0 0 14px;font-size:15px;line-height:1.6;color:#3b372f\">${escapeHtml(p)}</p>`)\n    .join('');\n  const html = `<!doctype html><html><body style=\"margin:0;padding:32px 16px;background:#f4efe6;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif\">\n<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:520px;margin:0 auto;background:#fffdf8;border:1px solid #e3d9c6;border-radius:16px\">\n<tr><td style=\"padding:28px 32px 0;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#2a45c2\">LendLoop</td></tr>\n<tr><td style=\"padding:12px 32px 4px\"><h1 style=\"margin:0 0 16px;font-size:21px;line-height:1.3;color:#1d1b17\">${escapeHtml(heading)}</h1>${body}</td></tr>\n<tr><td style=\"padding:4px 32px 32px\"><a href=\"${escapeHtml(url)}\" style=\"display:inline-block;padding:11px 20px;border-radius:999px;background:#2a45c2;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none\">${escapeHtml(cta)}</a></td></tr>\n</table>\n<p style=\"max-width:520px;margin:18px auto 0;text-align:center;font-size:12px;line-height:1.5;color:#857d6e\">You're receiving this because you lend or borrow with neighbors on LendLoop.</p>\n</body></html>`;\n  const text = [heading, '', ...paragraphs, '', `${cta}: ${url}`].join('\\n');\n  return { html, text };\n}\n\nconst event = $input.first().json.event;\nconst { fromEmail } = $('Config').first().json;\nconst { recipient, counterpart, tool, loan, reason } = event;\n\nconst them = counterpart.firstName;\nconst dates =\n  loan.startDate === loan.endDate\n    ? formatDate(loan.startDate)\n    : `${formatDate(loan.startDate)} to ${formatDate(loan.endDate)}`;\n\nconst messages = {\n  'loan.requested': {\n    subject: `${them} would like to borrow your ${tool.name}`,\n    paragraphs: [`${them} asked to borrow your ${tool.name} for ${dates}.`, 'Approve or decline whenever you have a minute.'],\n    cta: 'Review the request',\n  },\n  'loan.approved': {\n    subject: `${them} said yes to the ${tool.name}`,\n    paragraphs: [`You're booked for ${dates}.`, `Sort out pick-up with ${them}, and look after it like it's yours.`],\n    cta: 'See your loans',\n  },\n  'loan.declined': {\n    subject: `Your request for the ${tool.name} wasn't approved`,\n    paragraphs: [reason ?? `${them} can't lend it for ${dates} this time.`, 'There might be another one on the board.'],\n    cta: 'Browse the board',\n  },\n  'loan.cancelled':\n    recipient.role === 'owner'\n      ? {\n          subject: `${them} cancelled their request for your ${tool.name}`,\n          paragraphs: [`The booking for ${dates} is off, so those days are free again.`],\n          cta: 'See requests',\n        }\n      : {\n          subject: `Your booking for the ${tool.name} was cancelled`,\n          paragraphs: [reason ?? `The booking for ${dates} has been cancelled.`],\n          cta: 'Browse the board',\n        },\n  'loan.returned': {\n    subject: `Thanks for returning the ${tool.name}`,\n    paragraphs: [`${them} marked it as returned. Thanks for being a good neighbor.`],\n    cta: 'Borrow something else',\n  },\n};\n\nconst message = messages[event.type];\nif (!message) throw new Error(`Unknown loan event type: ${event.type}`);\n\nconst { html, text } = renderEmail({\n  heading: message.subject,\n  paragraphs: [`Hi ${recipient.firstName},`, ...message.paragraphs],\n  cta: message.cta,\n  url: event.url,\n});\n\nreturn [\n  {\n    json: {\n      eventId: event.id,\n      from: fromEmail,\n      to: recipient.email,\n      subject: message.subject,\n      html,\n      text,\n    },\n  },\n];"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000010",
+      "name": "Compose email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.from }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000011",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1560,
+        -100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "llSmtpMailer0001",
+          "name": "LendLoop · SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, id: $('Compose email').first().json.eventId } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000012",
+      "name": "Accepted",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1780,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { error: \"invalid_signature\" } }}",
+        "options": {
+          "responseCode": 401
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000013",
+      "name": "Reject",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1340,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Read signed request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read signed request": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Expected signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Expected signature": {
+      "main": [
+        [
+          {
+            "node": "Verify signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verify signature": {
+      "main": [
+        [
+          {
+            "node": "Signature valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature valid?": {
+      "main": [
+        [
+          {
+            "node": "Compose email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose email": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Accepted",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "llErrorHandler01",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

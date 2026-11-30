@@ -1,0 +1,494 @@
+{
+  "id": "llOverdueRemind1",
+  "name": "LendLoop · Overdue reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Overdue reminders\nRuns every morning at 09:00, or on demand with **Run now**.\n\n1. **Fetch** overdue loans from Convex with a signed GET. Each comes with a `reminderKey` (one per loan per day) and only the fields the email needs.\n2. **Remind** each borrower. A failed send goes down the error branch rather than stopping the run.\n3. **Write back** sent or failed for every reminder. Convex upserts on `reminderKey`, so retries and re-runs never duplicate a reminder.\n4. **Escalate** if any send failed, so the error workflow raises it.",
+        "width": 660,
+        "height": 280,
+        "color": 5
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000014",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -340
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000015",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        -80
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "5e1d0b7a-0000-4000-8000-000000000016",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c0f19000-0000-4000-8000-000000000017",
+              "name": "convexSiteUrl",
+              "value": "http://host.docker.internal:3211",
+              "type": "string"
+            },
+            {
+              "id": "c0f19000-0000-4000-8000-000000000018",
+              "name": "fromEmail",
+              "value": "LendLoop <hello@lendloop.local>",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000019",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// GET requests are signed over an empty body.\nconst timestamp = Math.floor(Date.now() / 1000);\n\nreturn [{ json: { timestamp, signedContent: `${timestamp}.` } }];"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000020",
+      "name": "Sign fetch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signedContent }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000021",
+      "name": "Signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "llN8nToConvexKey",
+          "name": "LendLoop · n8n → Convex signing key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Config').first().json.convexSiteUrl }}/automation/overdue-loans",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000022",
+      "name": "Fetch overdue loans",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "loans",
+        "options": {}
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000023",
+      "name": "One item per loan",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const escapeHtml = (value) =>\n  String(value).replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' })[c]);\n\nconst formatDate = (isoDate) =>\n  new Date(`${isoDate}T00:00:00Z`).toLocaleDateString('en-US', {\n    weekday: 'short',\n    month: 'short',\n    day: 'numeric',\n    timeZone: 'UTC',\n  });\n\nfunction renderEmail({ heading, paragraphs, cta, url }) {\n  const body = paragraphs\n    .map((p) => `<p style=\"margin:0 0 14px;font-size:15px;line-height:1.6;color:#3b372f\">${escapeHtml(p)}</p>`)\n    .join('');\n  const html = `<!doctype html><html><body style=\"margin:0;padding:32px 16px;background:#f4efe6;font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif\">\n<table role=\"presentation\" cellpadding=\"0\" cellspacing=\"0\" style=\"width:100%;max-width:520px;margin:0 auto;background:#fffdf8;border:1px solid #e3d9c6;border-radius:16px\">\n<tr><td style=\"padding:28px 32px 0;font-size:12px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#2a45c2\">LendLoop</td></tr>\n<tr><td style=\"padding:12px 32px 4px\"><h1 style=\"margin:0 0 16px;font-size:21px;line-height:1.3;color:#1d1b17\">${escapeHtml(heading)}</h1>${body}</td></tr>\n<tr><td style=\"padding:4px 32px 32px\"><a href=\"${escapeHtml(url)}\" style=\"display:inline-block;padding:11px 20px;border-radius:999px;background:#2a45c2;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none\">${escapeHtml(cta)}</a></td></tr>\n</table>\n<p style=\"max-width:520px;margin:18px auto 0;text-align:center;font-size:12px;line-height:1.5;color:#857d6e\">You're receiving this because you lend or borrow with neighbors on LendLoop.</p>\n</body></html>`;\n  const text = [heading, '', ...paragraphs, '', `${cta}: ${url}`].join('\\n');\n  return { html, text };\n}\n\nconst loan = $json;\nconst { fromEmail } = $('Config').first().json;\nconst lender = loan.lender.firstName;\nconst ago = loan.daysOverdue === 1 ? 'yesterday' : `${loan.daysOverdue} days ago`;\nconst subject = `Reminder: the ${loan.tool.name} was due back ${formatDate(loan.dueDate)}`;\n\nconst { html, text } = renderEmail({\n  heading: subject,\n  paragraphs: [\n    `Hi ${loan.borrower.firstName},`,\n    `The ${loan.tool.name} you borrowed from ${lender} was due back ${ago}.`,\n    `Could you arrange to return it? If you already have, ask ${lender} to mark it returned so these reminders stop.`,\n  ],\n  cta: 'See your loans',\n  url: loan.url,\n});\n\nreturn {\n  json: {\n    reminderKey: loan.reminderKey,\n    from: fromEmail,\n    to: loan.borrower.email,\n    subject,\n    html,\n    text,\n  },\n};"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000024",
+      "name": "Compose reminder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.from }}",
+        "toEmail": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "both",
+        "text": "={{ $json.text }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000025",
+      "name": "Send reminder",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1540,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "llSmtpMailer0001",
+          "name": "LendLoop · SMTP"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Runs for both outputs of \"Send reminder\". Items on the error output carry `error`.\nconst { reminderKey } = $('Compose reminder').item.json;\nconst failed = $json.error !== undefined;\nconst status = failed ? 'failed' : 'sent';\n\nconst body = JSON.stringify({\n  reminderKey,\n  status,\n  channel: 'email',\n  ...(failed ? { error: String($json.error?.message ?? $json.error).slice(0, 500) } : {}),\n});\nconst timestamp = Math.floor(Date.now() / 1000);\n\nreturn { json: { reminderKey, status, body, timestamp, signedContent: `${timestamp}.${body}` } };"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000026",
+      "name": "Build write-back",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.signedContent }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000027",
+      "name": "Sign write-back",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        0
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "llN8nToConvexKey",
+          "name": "LendLoop · n8n → Convex signing key"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Config').first().json.convexSiteUrl }}/automation/reminders",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000028",
+      "name": "Record in Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2220,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 5,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "1f000000-0000-4000-8000-000000000029",
+              "leftValue": "={{ $('Build write-back').item.json.status }}",
+              "rightValue": "failed",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000030",
+      "name": "Any send failed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "=Reminder email failed for {{ $('Build write-back').item.json.reminderKey }}. It is recorded in Convex and will be retried on the next run."
+      },
+      "id": "5e1d0b7a-0000-4000-8000-000000000031",
+      "name": "Escalate",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        -100
+      ]
+    }
+  ],
+  "connections": {
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Sign fetch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign fetch": {
+      "main": [
+        [
+          {
+            "node": "Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature": {
+      "main": [
+        [
+          {
+            "node": "Fetch overdue loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch overdue loans": {
+      "main": [
+        [
+          {
+            "node": "One item per loan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One item per loan": {
+      "main": [
+        [
+          {
+            "node": "Compose reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose reminder": {
+      "main": [
+        [
+          {
+            "node": "Send reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send reminder": {
+      "main": [
+        [
+          {
+            "node": "Build write-back",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build write-back": {
+      "main": [
+        [
+          {
+            "node": "Sign write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign write-back": {
+      "main": [
+        [
+          {
+            "node": "Record in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record in Convex": {
+      "main": [
+        [
+          {
+            "node": "Any send failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any send failed?": {
+      "main": [
+        [
+          {
+            "node": "Escalate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true,
+    "errorWorkflow": "llErrorHandler01",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
