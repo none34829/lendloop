@@ -48,7 +48,9 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           <div className="w-full max-w-[400px] rounded-2xl border border-dashed border-line-strong bg-surface/70 p-4 text-sm">
             <p className="font-medium">Just looking around?</p>
             <p className="mt-1 text-ink-2">
-              Sign in as a demo neighbor with any address below and the code{" "}
+              Sign in as a demo neighbor with any address below and the password{" "}
+              <span className="font-mono font-medium text-ink select-all">LendLoop-demo-2026</span>.
+              If Clerk asks for a code, it&rsquo;s{" "}
               <span className="font-mono font-medium text-ink">424242</span>.
             </p>
             <ul className="mt-3 space-y-1.5">

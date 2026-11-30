@@ -1,3 +1,4 @@
+import { setupClerkTestingToken } from "@clerk/testing/playwright";
 import { expect, test } from "@playwright/test";
 import { expectEmail, isoDay, signInAs, signOut } from "./helpers";
 
@@ -20,6 +21,23 @@ test("signed-out visitors see names and categories, never owners", async ({ page
 
   await page.getByRole("link", { name: "Sign in to lend or borrow" }).click();
   await expect(page).toHaveURL(/\/sign-in/);
+});
+
+test("reviewers can sign in through the real form with the demo password", async ({ page }) => {
+  await setupClerkTestingToken({ page });
+  await page.goto("/sign-in");
+  await expect(page.getByText("LendLoop-demo-2026")).toBeVisible();
+  await page.getByLabel(/Email address/i).fill("maya+clerk_test@example.com");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByLabel(/^Password/).fill("LendLoop-demo-2026");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+
+  // Clerk may verify a new device with an emailed code; test addresses use 424242.
+  const board = page.getByRole("heading", { name: "What the neighborhood is lending" });
+  const code = page.getByLabel(/verification code|digit/i).first();
+  await expect(board.or(code)).toBeVisible({ timeout: 30_000 });
+  if (await code.isVisible()) await page.keyboard.type("424242");
+  await expect(board).toBeVisible({ timeout: 30_000 });
 });
 
 test("app pages require signing in", async ({ page }) => {

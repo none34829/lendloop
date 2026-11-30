@@ -5,17 +5,18 @@
 //   pnpm seed            local deployment (reads .env.local)
 //   pnpm seed --prod     production deployment
 //
-// Accounts use Clerk test addresses ("+clerk_test"), which sign in with the
-// verification code 424242 on development instances and never receive mail.
+// Accounts use Clerk test addresses ("+clerk_test"). They share the password
+// below, any verification code Clerk asks for is 424242 on development
+// instances, and they never receive mail.
 
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { parse } from "dotenv";
 
 const convexCli = fileURLToPath(new URL("../node_modules/convex/bin/main.js", import.meta.url));
 const prod = process.argv.includes("--prod");
+const DEMO_PASSWORD = "LendLoop-demo-2026";
 const env = {
   ...(existsSync(".env.local") ? parse(readFileSync(".env.local")) : {}),
   ...process.env,
@@ -49,7 +50,13 @@ async function clerk(path, init = {}) {
 async function ensureClerkUser(person, index) {
   const email = `${person.key}+clerk_test@example.com`;
   const [existing] = await clerk(`/users?email_address=${encodeURIComponent(email)}`);
-  if (existing) return { id: existing.id, email };
+  if (existing) {
+    await clerk(`/users/${existing.id}`, {
+      method: "PATCH",
+      body: JSON.stringify({ password: DEMO_PASSWORD }),
+    });
+    return { id: existing.id, email };
+  }
 
   const created = await clerk("/users", {
     method: "POST",
@@ -60,7 +67,7 @@ async function ensureClerkUser(person, index) {
       username: `${person.key}_demo`,
       first_name: person.first,
       last_name: person.last,
-      password: randomBytes(18).toString("base64url"),
+      password: DEMO_PASSWORD,
     }),
   });
   return { id: created.id, email };
@@ -87,4 +94,4 @@ const result = execFileSync(
   { encoding: "utf8" },
 );
 console.log(`✓ Convex: ${result.trim()}`);
-console.log("\nSign in as any of them with the email above and code 424242.");
+console.log(`\nSign in as any of them with the password ${DEMO_PASSWORD} (code 424242 if asked).`);

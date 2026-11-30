@@ -8,7 +8,7 @@ Built with Next.js 16 (App Router), Clerk, Convex, n8n and TypeScript.
 
 **Live:** https://lendloop-blue.vercel.app
 
-Try it as one of the demo neighbors. On the sign-in page, enter any address below and the code **424242**:
+Try it as one of the demo neighbors. On the sign-in page, enter any address below and the password **`LendLoop-demo-2026`**. If Clerk asks for a verification code, it's **424242**.
 
 | Account                        | Who they are                          |
 | ------------------------------ | ------------------------------------- |
@@ -285,7 +285,7 @@ I tested all of this against the real stack:
 
 ```bash
 pnpm test        # 53 tests: Convex functions, HTTP endpoints, signing, workflow hygiene
-pnpm test:e2e    # 14 Playwright flows, against the full local stack
+pnpm test:e2e    # 15 Playwright flows, against the full local stack
 ```
 
 - **`tests/convex`** uses `convex-test` to run the real functions against an in-memory backend: the RBAC matrix, the loan lifecycle and its edge cases, signed endpoints (unsigned, tampered, wrong key, stale), idempotent write-backs, and the outbox's retry and give-up behavior with a mocked n8n.
