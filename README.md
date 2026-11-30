@@ -76,8 +76,10 @@ cp .env.example .env.local
 **2. Convex.** In a second terminal, start the backend and leave it running:
 
 ```bash
-pnpm dev:backend   # choose a local deployment when asked
+pnpm dev:backend
 ```
+
+No Convex account is needed: choose **Start without an account (run Convex locally)**. If you're logged in, pick a **local** deployment. The first push then stops with "CLERK_JWT_ISSUER_DOMAIN … was not set". That's expected: the next step sets it, and the push carries on by itself.
 
 **3. Secrets and n8n config.** This generates the two HMAC secrets and an n8n login, writes `n8n/.env` and `n8n/.env.bootstrap`, and sets the matching Convex environment variables:
 
@@ -284,7 +286,8 @@ I tested all of this against the real stack:
 ## Testing
 
 ```bash
-pnpm test        # 53 tests: Convex functions, HTTP endpoints, signing, workflow hygiene
+pnpm test        # 54 tests: Convex functions, HTTP endpoints, signing, workflow hygiene
+pnpm exec playwright install chromium   # once
 pnpm test:e2e    # 15 Playwright flows, against the full local stack
 ```
 

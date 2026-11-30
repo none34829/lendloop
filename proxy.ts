@@ -1,11 +1,8 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
 
-const isPublicRoute = createRouteMatcher(["/", "/sign-in(.*)", "/sign-up(.*)"]);
-
-// A UX gate only: every Convex function enforces its own access rules.
-export default clerkMiddleware(async (auth, request) => {
-  if (!isPublicRoute(request)) await auth.protect();
-});
+// Attaches Clerk's session to every request. Pages check auth where they need it
+// (app/(app)/layout.tsx), and every Convex function enforces its own rules.
+export default clerkMiddleware();
 
 export const config = {
   matcher: [
