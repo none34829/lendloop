@@ -1,0 +1,126 @@
+@import "tailwindcss";
+@import "react-day-picker/style.css";
+
+@theme {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-geist), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+
+  --color-paper: #f5f0e7;
+  --color-surface: #fffdf8;
+  --color-sunken: #efe8db;
+  --color-ink: #1d1b17;
+  --color-ink-2: #5a5448;
+  --color-ink-3: #8a8274;
+  --color-line: #e4dac8;
+  --color-line-strong: #d3c6ae;
+
+  --color-cobalt: #2a45c2;
+  --color-cobalt-deep: #1f35a0;
+  --color-cobalt-soft: #e8ecfb;
+  --color-moss: #2d744b;
+  --color-moss-soft: #e3f0e6;
+  --color-amber: #8f610d;
+  --color-amber-soft: #f9eed3;
+  --color-brick: #b03c1d;
+  --color-brick-soft: #fae4db;
+
+  --shadow-card: 0 1px 0 rgb(29 27 23 / 0.03), 0 1px 3px rgb(29 27 23 / 0.06);
+  --shadow-lift: 0 1px 0 rgb(29 27 23 / 0.03), 0 14px 32px -16px rgb(29 27 23 / 0.28);
+  --shadow-pop: 0 18px 48px -18px rgb(29 27 23 / 0.35), 0 2px 6px rgb(29 27 23 / 0.08);
+
+  --animate-rise: rise 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-fade: fade 180ms ease-out;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@layer base {
+  html {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  ::selection {
+    background: var(--color-cobalt-soft);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-cobalt);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.rdp-root {
+  --rdp-accent-color: var(--color-cobalt);
+  --rdp-accent-background-color: var(--color-cobalt-soft);
+  --rdp-day-height: 40px;
+  --rdp-day-width: 40px;
+  --rdp-day_button-height: 36px;
+  --rdp-day_button-width: 36px;
+  --rdp-day_button-border-radius: 10px;
+  --rdp-selected-border: 2px solid var(--color-cobalt);
+  --rdp-today-color: var(--color-cobalt);
+  --rdp-disabled-opacity: 0.32;
+  --rdp-nav-height: 2.5rem;
+  --rdp-months-gap: 1.5rem;
+  font-size: 14px;
+}
+.rdp-root .rdp-caption_label {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 15px;
+}
+.rdp-root .rdp-weekday {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--color-ink-3);
+  opacity: 1;
+}
+.rdp-root .rdp-chevron {
+  fill: var(--color-ink-2);
+}
+.rdp-root .rdp-day.booked:not(.rdp-selected) .rdp-day_button {
+  text-decoration: line-through;
+  text-decoration-color: var(--color-brick);
+}
