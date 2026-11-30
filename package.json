@@ -14,10 +14,11 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=e2e",
     "setup:local": "node scripts/setup-local.mjs",
     "seed": "node scripts/seed-demo.mjs",
-    "n8n:render": "node n8n/bootstrap/render.mjs"
+    "n8n:render": "node n8n/bootstrap/render.mjs",
+    "screenshots": "playwright test --project=screenshots"
   },
   "dependencies": {
     "@clerk/nextjs": "^7.10.10",
