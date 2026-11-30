@@ -30,8 +30,6 @@ export async function createMember(firstName: string) {
     method: "POST",
     body: JSON.stringify({
       email_address: [email],
-      phone_number: [`+1555555${String(150 + Math.floor(Math.random() * 49)).padStart(4, "0")}`],
-      username: tag,
       first_name: firstName,
       password: `Pw-${crypto.randomUUID()}`,
     }),

@@ -2,7 +2,7 @@
 
 import { useQuery } from "convex/react";
 import { PackageOpen, Search, SearchX, X } from "lucide-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/convex/_generated/api";
 import { CATEGORIES, type Category } from "@/convex/lib/constants";
@@ -18,7 +18,6 @@ const isCategory = (value: string | null): value is Category =>
   CATEGORIES.some((c) => c.value === value);
 
 export function Board() {
-  const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
@@ -41,7 +40,9 @@ export function Board() {
       else query.delete(key);
     }
     const qs = query.toString();
-    router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    // History API rather than router.replace: it keeps the URL shareable without
+    // triggering a navigation that could cancel a click on a result.
+    window.history.replaceState(null, "", qs ? `${pathname}?${qs}` : pathname);
   }
 
   useEffect(() => {

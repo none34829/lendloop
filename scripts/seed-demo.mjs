@@ -47,7 +47,7 @@ async function clerk(path, init = {}) {
   return body;
 }
 
-async function ensureClerkUser(person, index) {
+async function ensureClerkUser(person) {
   const email = `${person.key}+clerk_test@example.com`;
   const [existing] = await clerk(`/users?email_address=${encodeURIComponent(email)}`);
   if (existing) {
@@ -62,9 +62,6 @@ async function ensureClerkUser(person, index) {
     method: "POST",
     body: JSON.stringify({
       email_address: [email],
-      // Reserved test numbers (+1 555 555 01xx) also verify with 424242.
-      phone_number: [`+1555555${String(100 + index).padStart(4, "0")}`],
-      username: `${person.key}_demo`,
       first_name: person.first,
       last_name: person.last,
       password: DEMO_PASSWORD,
@@ -74,8 +71,8 @@ async function ensureClerkUser(person, index) {
 }
 
 const people = [];
-for (const [index, person] of PEOPLE.entries()) {
-  const { id, email } = await ensureClerkUser(person, index);
+for (const person of PEOPLE) {
+  const { id, email } = await ensureClerkUser(person);
   people.push({
     key: person.key,
     clerkUserId: id,
