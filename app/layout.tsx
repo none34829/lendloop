@@ -24,6 +24,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#f5f0e7" };
 
 const clerkAppearance = {
+  // Hides the dev-instance badge; the live demo runs on a Clerk development instance.
+  options: { unsafe_disableDevelopmentModeWarnings: true },
   variables: {
     colorPrimary: "#2a45c2",
     colorText: "#1d1b17",
