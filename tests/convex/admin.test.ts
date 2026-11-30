@@ -36,6 +36,22 @@ describe("roles", () => {
     );
   });
 
+  test("members who sign up without a name get a friendly one from their email", async () => {
+    const t = setup();
+    const robin = t.withIdentity({
+      subject: "user_robin",
+      issuer: ISSUER,
+      tokenIdentifier: `${ISSUER}|user_robin`,
+      email: "robin.hood@example.com",
+      emailVerified: true,
+    });
+    await robin.mutation(api.users.sync, {});
+    expect(await robin.query(api.users.me, {})).toMatchObject({
+      name: "Robin",
+      firstName: "Robin",
+    });
+  });
+
   test("roles are granted out-of-band by verified email", async () => {
     const t = setup();
     const avery = await signUp(t, "Avery");

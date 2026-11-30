@@ -39,7 +39,15 @@ export async function requireAdmin(ctx: QueryCtx): Promise<Viewer> {
 export function profileFromIdentity(identity: UserIdentity) {
   const email = identity.emailVerified && identity.email ? identity.email.toLowerCase() : undefined;
   const name =
-    identity.name?.trim() || identity.givenName?.trim() || email?.split("@")[0] || "Neighbor";
+    identity.name?.trim() ||
+    identity.givenName?.trim() ||
+    (email ? nameFromEmail(email) : "Neighbor");
   const firstName = identity.givenName?.trim() || name.split(/\s+/)[0];
   return { name, firstName, email, imageUrl: identity.pictureUrl };
+}
+
+/** For sign-ups without a name: "robin.hood@example.com" → "Robin". */
+function nameFromEmail(email: string) {
+  const handle = email.split("@")[0].split(/[._+-]/)[0] || "neighbor";
+  return handle.charAt(0).toUpperCase() + handle.slice(1);
 }
