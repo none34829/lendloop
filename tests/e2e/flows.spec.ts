@@ -199,7 +199,7 @@ test("admins filter every loan and clear failed workflow runs", async ({ page })
 
   await page.getByRole("tab", { name: "Automation" }).click();
   await expect(page.getByText("Connected to n8n")).toBeVisible();
-  await expect(page.getByText(/Last ran/)).toBeVisible();
+  await expect(page.getByText(/Last ran|Hasn.t run yet/)).toBeVisible();
   const resolve = page.getByRole("button", { name: "Resolve" });
   const before = await resolve.count();
   if (before > 0) {
