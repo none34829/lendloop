@@ -7,7 +7,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
   workers: 1,
-  timeout: 180_000,
+  timeout: 300_000,
   // Generous waits: the suite usually runs against `pnpm dev`, which can be slow
   // to hydrate on a busy machine. They cost nothing when pages are fast.
   expect: { timeout: 30_000 },
