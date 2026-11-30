@@ -57,6 +57,11 @@ A few things beyond the brief, because the app felt wrong without them:
 - Taking a listing down, by its owner or an admin, **closes its open requests** and tells each borrower why.
 - The admin console has an **automation health** view: delivery counts, failed workflow runs with links to the n8n execution, one-click retries, and a warning if the daily sweep hasn't run.
 
+|                                                                                    |                                                                                  |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| ![A tool page with its booking calendar](docs/screenshots/tool-detail.png)         | ![Incoming requests](docs/screenshots/incoming.png)                              |
+| ![A borrower with an overdue loan and its reminder](docs/screenshots/requests.png) | ![Automation health in the admin console](docs/screenshots/admin-automation.png) |
+
 ## Running it locally
 
 You need Node 22+, pnpm and Docker.
@@ -203,6 +208,8 @@ sequenceDiagram
   C->>C: delivered, or retry with backoff (30s, 2m, 10m, 1h), then failed
 ```
 
+![The loan event notifications workflow in n8n](docs/screenshots/n8n-loan-events.png)
+
 **Overdue reminders.** This runs every morning at 09:00, or on demand with its _Run now_ trigger.
 
 ```mermaid
@@ -218,6 +225,8 @@ sequenceDiagram
   end
   N->>N: if any send failed, Stop and Error, which runs the error workflow
 ```
+
+![The overdue reminders workflow in n8n](docs/screenshots/n8n-overdue-reminders.png)
 
 **Error handler.** It's set as the error workflow on the other two. It reports each failed run to Convex, where it appears on the admin dashboard with a link to the execution, and emails an ops address. The two branches are independent, so the email still goes out when Convex is the thing that's down.
 
